@@ -1,0 +1,85 @@
+name: Workbench
+
+on:
+  workflow_call:
+    inputs:
+      type:
+        required: true
+        type: string
+    secrets:
+      game_url:
+        description: URL of a .tar.zst with Arma Reforger
+        required: true
+      tools_url:
+        description: URL of a .tar.zst with Arma Reforger Tools
+        required: true
+      steam_api64_dll_url:
+        required: true
+
+jobs:
+  workbench:
+    name: Workbench
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: ACE-Anvil
+
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+        if: ${{ github.event_name == 'pull_request_target' }}
+        with:
+          path: ACE-Anvil-PullRequest
+          ref: refs/pull/${{ github.event.number }}/merge
+
+      - name: Replace addons with pull request addons
+        if: ${{ github.event_name == 'pull_request_target' }}
+        run: |
+          rm -r ACE-Anvil\addons\
+          xcopy /e /h /q ACE-Anvil-PullRequest\addons ACE-Anvil\addons\
+
+      - name: Install Arma Reforger
+        shell: bash
+        env:
+          URL: ${{ secrets.game_url }}
+        run: |
+          mkdir -p /c/reforger
+          curl -fsSL "$URL" | zstd -dc --long=31 | tar -xf - -C /c/reforger
+
+      - name: Install Arma Reforger Tools
+        shell: bash
+        env:
+          URL: ${{ secrets.tools_url }}
+        run: |
+          mkdir -p /c/reforger-tools
+          curl -fsSL "$URL" | zstd -dc --long=31 | tar -xf - -C /c/reforger-tools
+
+      - name: Steam DLL
+        run: |
+          $url = '${{ secrets.steam_api64_dll_url }}'
+          Invoke-RestMethod -Uri $url -OutFile c:/reforger-tools/Workbench/steam_api64.dll
+
+      - name: Validate Scripts
+        shell: pwsh
+        run: python ACE-Anvil/tools/workbench.py validate --game-dir C:/reforger --tools-dir C:/reforger-tools --output-dir .
+
+      - name: Pack Addons
+        shell: pwsh
+        run: python ACE-Anvil/tools/workbench.py build --game-dir C:/reforger --tools-dir C:/reforger-tools --output-dir .
+
+      - name: Archive profile
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.type }} Profile
+          path: profile
+          if-no-files-found: error
+
+      - name: Archive pack
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.type }} Pack
+          path: pack
+          if-no-files-found: error

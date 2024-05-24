@@ -1,0 +1,30 @@
+name: Workbench
+
+on:
+  push:
+    # TODO: Remove ci/github-actions-dev and the last two paths before merging
+    branches: [dev, master, release, ci/github-actions-dev]
+    paths: ['addons/**', '.github/workflows/**', 'tools/workbench.py']
+  pull_request_target:
+    paths: ['addons/**']
+
+jobs:
+  stable:
+    name: Stable
+    uses: ./.github/workflows/workbench.yml
+    with:
+      type: Stable
+    secrets:
+      game_url: ${{ secrets.ARMA_REFORGER_URL }}
+      tools_url: ${{ secrets.ARMA_REFORGER_TOOLS_URL }}
+      steam_api64_dll_url: ${{ secrets.STEAM_API64_DLL_URL }}
+
+  experimental:
+    name: Experimental
+    uses: ./.github/workflows/workbench.yml
+    with:
+      type: Experimental
+    secrets:
+      game_url: ${{ secrets.ARMA_REFORGER_EXPERIMENTAL_URL }}
+      tools_url: ${{ secrets.ARMA_REFORGER_EXPERIMENTAL_TOOLS_URL }}
+      steam_api64_dll_url: ${{ secrets.STEAM_API64_DLL_URL }}
